@@ -15,9 +15,10 @@ type Config struct {
 	AIProvider          string // "bedrock" | "gemini" | "openai-compat"
 	GeminiAPIKey        string
 	AWSRegion           string
-	OpenAIBaseURL string
-	OpenAIAPIKey  string
-	OpenAIModel   string
+	OpenAIBaseURL       string
+	OpenAIAPIKey        string
+	OpenAIModel         string
+	MCPConfigPath       string
 	Port                string
 }
 
@@ -37,7 +38,8 @@ func Load() *Config {
 		OpenAIBaseURL: os.Getenv("OPENAI_BASE_URL"),
 		OpenAIAPIKey:  os.Getenv("OPENAI_API_KEY"),
 		OpenAIModel:   envOr("OPENAI_MODEL", "amazon.nova-lite-v1:0"),
-		Port:                envOr("PORT", "8080"),
+		MCPConfigPath: envOr("MCP_CONFIG", "mcp.json"),
+		Port:          envOr("PORT", "8080"),
 	}
 }
 

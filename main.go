@@ -9,6 +9,7 @@ import (
 	"whatsapp-ai-bot/ai"
 	"whatsapp-ai-bot/config"
 	"whatsapp-ai-bot/handlers"
+	"whatsapp-ai-bot/mcp"
 	"whatsapp-ai-bot/session"
 	"whatsapp-ai-bot/whatsapp"
 )
@@ -36,12 +37,21 @@ func main() {
 		llm = client
 	}
 
+	mcpMgr, err := mcp.NewManager(context.Background(), cfg.MCPConfigPath)
+	if err != nil {
+		log.Printf("mcp disabled: %v", err)
+	}
+	if mcpMgr != nil {
+		defer mcpMgr.Close()
+		log.Printf("mcp: loaded %d tool(s)", len(mcpMgr.Tools()))
+	}
+
 	sessionStore := session.NewStore()
 	waClient := whatsapp.NewClient(cfg.WhatsAppToken, cfg.PhoneNumberID)
 
 	r := gin.Default()
 	r.GET("/webhook", handlers.NewVerifyHandler(cfg.VerifyToken).Handle)
-	r.POST("/webhook", handlers.NewWebhookHandler(cfg.AppSecret, llm, sessionStore, waClient).Handle)
+	r.POST("/webhook", handlers.NewWebhookHandler(cfg.AppSecret, llm, sessionStore, waClient, mcpMgr).Handle)
 
 	log.Printf("server listening on :%s (AI provider: %s)", cfg.Port, cfg.AIProvider)
 	if err := r.Run(":" + cfg.Port); err != nil {

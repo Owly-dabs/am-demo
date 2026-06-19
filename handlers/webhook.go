@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"whatsapp-ai-bot/ai"
+	"whatsapp-ai-bot/mcp"
 	"whatsapp-ai-bot/session"
 	"whatsapp-ai-bot/whatsapp"
 )
@@ -23,14 +24,16 @@ type WebhookHandler struct {
 	llm       ai.ChatClient
 	sessions  *session.Store
 	wa        *whatsapp.Client
+	mcp       *mcp.Manager
 }
 
-func NewWebhookHandler(appSecret string, llm ai.ChatClient, sessions *session.Store, wa *whatsapp.Client) *WebhookHandler {
+func NewWebhookHandler(appSecret string, llm ai.ChatClient, sessions *session.Store, wa *whatsapp.Client, mcpMgr *mcp.Manager) *WebhookHandler {
 	return &WebhookHandler{
 		appSecret: appSecret,
 		llm:       llm,
 		sessions:  sessions,
 		wa:        wa,
+		mcp:       mcpMgr,
 	}
 }
 
@@ -106,9 +109,26 @@ func (h *WebhookHandler) Handle(c *gin.Context) {
 }
 
 func (h *WebhookHandler) processMessage(from, text string) {
+	ctx := context.Background()
 	history := h.sessions.Get(from)
 
-	reply, updatedHistory, err := h.llm.Chat(context.Background(), history, text)
+	var (
+		reply          string
+		updatedHistory []ai.Message
+		err            error
+	)
+
+	if tu, ok := h.llm.(ai.ToolUser); ok && h.mcp != nil && len(h.mcp.Tools()) > 0 {
+		reply, updatedHistory, err = tu.ChatWithTools(ctx, history, text,
+			h.mcp.Tools(),
+			func(tc ai.ToolCall) (string, error) {
+				return h.mcp.CallTool(ctx, tc.Name, tc.Args)
+			},
+		)
+	} else {
+		reply, updatedHistory, err = h.llm.Chat(ctx, history, text)
+	}
+
 	if err != nil {
 		log.Printf("llm error [%s]: %v", from, err)
 		return
