@@ -63,14 +63,15 @@ func (o *OpenAIClient) ChatWithTools(
 	tools []Tool,
 	execFn func(ToolCall) (string, error),
 ) (string, []Message, error) {
-	openaiTools := make([]openai.ChatCompletionToolParam, len(tools))
+	openaiTools := make([]openai.ChatCompletionToolUnionParam, len(tools))
 	for i, t := range tools {
-		openaiTools[i] = openai.ChatCompletionToolParam{
-			Type: openai.ChatCompletionToolTypeFunction,
-			Function: openai.FunctionDefinitionParam{
-				Name:        t.Name,
-				Description: openai.String(t.Description),
-				Parameters:  openai.FunctionParameters(t.InputSchema),
+		openaiTools[i] = openai.ChatCompletionToolUnionParam{
+			OfFunction: &openai.ChatCompletionFunctionToolParam{
+				Function: openai.FunctionDefinitionParam{
+					Name:        t.Name,
+					Description: openai.String(t.Description),
+					Parameters:  openai.FunctionParameters(t.InputSchema),
+				},
 			},
 		}
 	}
